@@ -18,7 +18,8 @@ url: ${{ steps.deployment.outputs.page_url }}
 runs-on: ubuntu-latest
 steps:
 - name: Checkout
-  cancel-in-progress: falseuses: actions/checkout@v4
+  cancel-in-progress: false
+  uses: actions/checkout@v4
 - name: Setup Node
 uses: actions/setup-node@v4
 with:
