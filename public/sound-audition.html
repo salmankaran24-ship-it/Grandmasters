@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChessSoundEngine — Procedural Audio &amp; Critical Haptics Audition Harness</title>
+  <style>
+    :root {
+      --bg: #302e2b;
+      --surface: #262421;
+      --recessed: #21201d;
+      --green: #81b64c;
+      --green-bevel: #45753c;
+      --danger: #ca3431;
+      --amber: #f7c631;
+      --text: #ffffff;
+      --muted: #bababa;
+      --border: #3d3b38;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+    p.sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 { margin: 0; font-size: 14px; font-weight: 700; color: var(--text); }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    .slider-group { flex: 1; min-width: 190px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+    .slider-label { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; accent-color: var(--green); cursor: pointer; }
+    .files { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+    .files button {
+      height: 40px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--recessed);
+      color: var(--muted);
+      font-family: ui-monospace, monospace;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .files button.active {
+      background: rgba(129, 182, 76, 0.2);
+      border-color: var(--green);
+      color: var(--text);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    button.cue {
+      min-height: 54px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #383531;
+      color: var(--text);
+      padding: 8px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+    button.cue:hover { background: #45423e; }
+    button.cue strong { font-size: 13px; }
+    button.cue span { font-size: 11px; color: var(--muted); font-family: ui-monospace, monospace; }
+    button.cue.critical { border-color: rgba(247, 198, 49, 0.55); }
+    .toggle {
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--recessed);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .toggle.on { border-color: var(--green); background: rgba(129, 182, 76, 0.18); }
+    .primary {
+      height: 44px;
+      padding: 0 18px;
+      border-radius: 10px;
+      border: none;
+      border-bottom: 3px solid var(--green-bevel);
+      background: var(--green);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .checks { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
+    .checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--text); }
+    .log {
+      background: var(--recessed);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      line-height: 1.6;
+      max-height: 160px;
+      overflow-y: auto;
+      color: var(--muted);
+    }
+    .log .hi { color: var(--green); font-weight: 700; }
+    .log .hap { color: var(--amber); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>ChessSoundEngine Audition Harness</h1>
+      <p class="sub">Exact video-extracted move, capture &amp; check clips (dry bus) + procedural alerts · Stereo file panning (A=-0.35 to H=+0.35) · Critical-events-only haptics</p>
+    </header>
+
+    <section class="card">
+      <h2>Mixer &amp; Policies</h2>
+      <div class="row">
+        <div class="slider-group">
+          <div class="slider-label"><span>Board Foley Volume</span><span id="foleyVal">85%</span></div>
+          <input id="foleySlider" type="range" min="0" max="100" value="85" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-label"><span>Event Alerts Volume</span><span id="alertVal">72%</span></div>
+          <input id="alertSlider" type="range" min="0" max="100" value="72" />
+        </div>
+        <button id="muteBtn" class="toggle on" type="button">Audio: On</button>
+        <button id="hapticBtn" class="toggle on" type="button">Haptics: On</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Stereo Panning by Board File <span id="panReadout" style="color:#bababa;font-weight:400;font-family:ui-monospace,monospace;">(E = +0.05)</span></h2>
+      <div class="files" id="fileBar"></div>
+    </section>
+
+    <section class="card">
+      <h2>Core Pieces, Alerts &amp; Fanfares</h2>
+      <div class="grid" id="cueGrid"></div>
+    </section>
+
+    <section class="card">
+      <h2>Priority Event Dispatcher Simulator</h2>
+      <div class="checks">
+        <label><input type="checkbox" id="chkSelf" checked /> Self Move</label>
+        <label><input type="checkbox" id="chkPremove" /> Premove</label>
+        <label><input type="checkbox" id="chkCapture" /> Capture</label>
+        <label><input type="checkbox" id="chkCastle" /> Castle</label>
+        <label><input type="checkbox" id="chkPromote" /> Promote</label>
+        <label><input type="checkbox" id="chkCheck" /> Check</label>
+        <label><input type="checkbox" id="chkMate" /> Checkmate</label>
+        <label><input type="checkbox" id="chkDraw" /> Draw</label>
+        <label><input type="checkbox" id="chkDefeat" /> Defeat</label>
+      </div>
+      <div class="row">
+        <button id="dispatchBtn" class="primary" type="button">Dispatch Move Event</button>
+        <button id="sequenceBtn" class="toggle" type="button">Play Full Game Cadence</button>
+      </div>
+      <div class="log" id="logBox">Ready. Tap any cue or dispatch an event to unlock Web Audio.</div>
+    </section>
+  </div>
+
+  <script>
+    const CRITICAL_HAPTICS = {
+      capture: { pattern: 25, label: '25ms' },
+      check: { pattern: [30, 40, 30], label: '30-40-30ms' },
+      promote: { pattern: [20, 25, 30, 25, 40], label: '20-30-40ms rising' },
+      checkmate: { pattern: [40, 35, 50, 40, 80], label: '40-50-80ms finale' },
+      victory: { pattern: [40, 35, 50, 40, 80], label: '40-50-80ms finale' },
+      defeat: { pattern: [40, 35, 50, 40, 80], label: '40-50-80ms finale' },
+    };
+
+    const PRIORITY = {
+      victory: 100, defeat: 100, draw: 95, check: 90, promote: 85,
+      castle: 70, capture: 65, gamestart: 60, lowtime: 55, illegal: 50,
+      'move-self': 40, 'move-opponent': 38, premove: 30,
+    };
+
+    class ChessSoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.noiseBuffer = null;
+        this.activeVoices = 0;
+        this.maxVoices = 12;
+        this.muted = false;
+        this.foleyVolume = 0.85;
+        this.alertVolume = 0.72;
+        this.sampleBuffers = {};
+        this.sampleRaw = {};
+        this.sampleLoadingStarted = false;
+        this.samplePrefetch = this.prefetchSamples();
+      }
+      async prefetchSamples() {
+        const entries = [
+          ['move-self', '/assets/audio/move-self.wav'],
+          ['move-opponent', '/assets/audio/move-opponent.wav'],
+          ['capture', '/assets/audio/capture.wav'],
+          ['check', '/assets/audio/check.wav'],
+        ];
+        await Promise.all(entries.map(async ([k, url]) => {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) return;
+            this.sampleRaw[k] = await res.arrayBuffer();
+          } catch {}
+        }));
+      }
+      async decodeSamples(ctx) {
+        if (this.samplePrefetch) await this.samplePrefetch;
+        const entries = [
+          ['move-self', '/assets/audio/move-self.wav'],
+          ['move-opponent', '/assets/audio/move-opponent.wav'],
+          ['capture', '/assets/audio/capture.wav'],
+          ['check', '/assets/audio/check.wav'],
+        ];
+        await Promise.all(entries.map(async ([k, url]) => {
+          try {
+            if (this.sampleBuffers[k]) return;
+            let raw = this.sampleRaw[k];
+            if (!raw) {
+              const res = await fetch(url);
+              if (!res.ok) return;
+              raw = await res.arrayBuffer();
+            }
+            this.sampleBuffers[k] = await ctx.decodeAudioData(raw.slice(0));
+          } catch {}
+        }));
+      }
+      playSample(dest, key, t, gainPeak, rate = 1.0) {
+        const buf = this.sampleBuffers[key];
+        if (!buf) return false;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.setValueAtTime(rate, t);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(gainPeak, t);
+        src.connect(g);
+        g.connect(dest);
+        src.start(t);
+        return true;
+      }
+      buildImpulse(ctx) {
+        const len = Math.floor(ctx.sampleRate * 0.12);
+        const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            const env = Math.pow(1 - i / len, 3.2);
+            const early = i === Math.floor(len * 0.13) || i === Math.floor(len * 0.28) ? 0.45 : 0;
+            d[i] = ((Math.random() * 2 - 1) * 0.42 + early) * env;
+          }
+        }
+        return buf;
+      }
+      buildNoise(ctx) {
+        const len = Math.floor(ctx.sampleRate * 0.25);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        return buf;
+      }
+      warmUp() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          this.ctx = new AC({ latencyHint: 'interactive' });
+          this.noiseBuffer = this.buildNoise(this.ctx);
+          this.foleyBus = this.ctx.createGain();
+          this.alertBus = this.ctx.createGain();
+          this.masterBus = this.ctx.createGain();
+          this.sampleDryBus = this.ctx.createGain();
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.value = -14;
+          this.compressor.knee.value = 12;
+          this.compressor.ratio.value = 4;
+          this.convolver = this.ctx.createConvolver();
+          this.convolver.buffer = this.buildImpulse(this.ctx);
+          const dry = this.ctx.createGain(); dry.gain.value = 0.88;
+          const wet = this.ctx.createGain(); wet.gain.value = 0.12;
+          this.foleyBus.connect(this.masterBus);
+          this.alertBus.connect(this.masterBus);
+          this.sampleDryBus.connect(this.ctx.destination);
+          this.masterBus.connect(this.compressor);
+          this.compressor.connect(dry); dry.connect(this.ctx.destination);
+          this.compressor.connect(this.convolver); this.convolver.connect(wet); wet.connect(this.ctx.destination);
+          this.sync();
+        }
+        if (!this.sampleLoadingStarted) {
+          this.sampleLoadingStarted = true;
+          this.decodeSamples(this.ctx);
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      }
+      sync() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.masterBus.gain.setTargetAtTime(this.muted ? 0 : 1, now, 0.01);
+        this.foleyBus.gain.setTargetAtTime(this.foleyVolume, now, 0.01);
+        this.sampleDryBus.gain.setTargetAtTime(this.muted ? 0 : this.foleyVolume, now, 0.01);
+        this.alertBus.gain.setTargetAtTime(this.alertVolume, now, 0.01);
+      }
+      panFor(fileIdx) { return -0.35 + (Math.max(0, Math.min(7, fileIdx)) / 7) * 0.7; }
+      humanize(v) { return v * (1 + (Math.random() * 2 - 1) * 0.025); }
+      panner(dest, pan) {
+        if (!this.ctx.createStereoPanner) return dest;
+        const p = this.ctx.createStereoPanner();
+        p.pan.value = pan;
+        p.connect(dest);
+        return p;
+      }
+      tone(dest, t, f0, f1, dur, peak, type = 'triangle', atk = 0.002) {
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f0, t);
+        if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+        g.gain.setValueAtTime(0.0008, t);
+        g.gain.linearRampToValueAtTime(peak, t + atk);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        o.connect(g); g.connect(dest);
+        o.start(t); o.stop(t + dur + 0.015);
+      }
+      noise(dest, t, type, freq, q, dur, peak) {
+        const s = this.ctx.createBufferSource();
+        s.buffer = this.noiseBuffer;
+        const f = this.ctx.createBiquadFilter();
+        f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(peak, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        s.connect(f); f.connect(g); g.connect(dest);
+        s.start(t, Math.random() * 0.12, dur + 0.01);
+      }
+      chime(dest, t, freq, dur, peak) {
+        this.tone(dest, t, freq, freq, dur, peak, 'sine', 0.006);
+        this.tone(dest, t, freq * 2, freq * 2, dur * 0.65, peak * 0.18, 'triangle', 0.004);
+      }
+      play(event, fileIdx = 4) {
+        if (this.muted) return;
+        const ctx = this.warmUp();
+        if (!ctx) return;
+        if (this.activeVoices >= this.maxVoices && (PRIORITY[event] || 40) < 65) return;
+        this.activeVoices++;
+        setTimeout(() => { this.activeVoices = Math.max(0, this.activeVoices - 1); }, 300);
+
+        const now = ctx.currentTime;
+        const pan = this.panFor(fileIdx);
+        const fOut = this.panner(this.foleyBus, pan);
+        const sOut = this.panner(this.sampleDryBus || this.foleyBus, pan);
+        const aOut = this.panner(this.alertBus, pan * 0.5);
+        const pf = this.humanize(1);
+
+        switch (event) {
+          case 'move-self':
+            if (!this.playSample(sOut, 'move-self', now, 1.0, pf)) {
+              this.tone(fOut, now, 188 * pf, 95 * pf, 0.056, 0.36);
+              this.noise(fOut, now, 'bandpass', 1420 * pf, 2.2, 0.018, 0.32);
+            }
+            break;
+          case 'move-opponent':
+            if (!this.playSample(sOut, 'move-opponent', now, 0.96, pf)) {
+              this.tone(fOut, now, 165 * pf, 84 * pf, 0.054, 0.28);
+              this.noise(fOut, now, 'bandpass', 1180 * pf, 2.4, 0.016, 0.24);
+            }
+            break;
+          case 'capture':
+            if (!this.playSample(sOut, 'capture', now, 1.0, pf)) {
+              this.noise(fOut, now, 'bandpass', 2150 * pf, 2.0, 0.022, 0.42);
+              this.tone(fOut, now, 315 * pf, 175 * pf, 0.024, 0.22, 'sine');
+              this.tone(fOut, now + 0.018, 142 * pf, 66 * pf, 0.085, 0.44);
+              this.noise(fOut, now + 0.018, 'bandpass', 940 * pf, 1.6, 0.026, 0.24);
+            }
+            break;
+          case 'castle': {
+            const k = this.playSample(sOut, 'move-self', now, 0.98, pf);
+            const r = this.playSample(sOut, 'move-self', now + 0.095, 0.86, pf * 1.04);
+            if (!k || !r) {
+              this.tone(fOut, now, 180 * pf, 92 * pf, 0.055, 0.35);
+              this.noise(fOut, now, 'bandpass', 1350 * pf, 2.2, 0.018, 0.30);
+              this.tone(fOut, now + 0.095, 228 * pf, 120 * pf, 0.048, 0.28);
+              this.noise(fOut, now + 0.095, 'bandpass', 1640 * pf, 2.4, 0.016, 0.25);
+            }
+            break;
+          }
+          case 'premove':
+            if (!this.playSample(sOut, 'move-self', now, 0.42, pf * 1.08)) {
+              this.tone(fOut, now, 240 * pf, 145 * pf, 0.032, 0.16, 'sine');
+              this.noise(fOut, now, 'bandpass', 1800 * pf, 2.8, 0.012, 0.14);
+            }
+            break;
+          case 'check':
+            if (!this.playSample(sOut, 'check', now, 1.0, 1.0)) {
+              this.tone(fOut, now, 185 * pf, 95 * pf, 0.052, 0.28);
+              this.tone(aOut, now, 587.33, 587.33, 0.28, 0.22, 'sine', 0.006);
+              this.tone(aOut, now, 880, 880, 0.24, 0.14, 'triangle', 0.006);
+            }
+            break;
+          case 'promote':
+            if (!this.playSample(sOut, 'move-self', now, 0.78, pf)) {
+              this.tone(fOut, now, 195 * pf, 102 * pf, 0.048, 0.28);
+            }
+            this.chime(aOut, now + 0.015, 523.25, 0.24, 0.22);
+            this.chime(aOut, now + 0.085, 659.25, 0.26, 0.23);
+            this.chime(aOut, now + 0.155, 783.99, 0.36, 0.26);
+            break;
+          case 'victory':
+            this.chime(aOut, now, 261.63, 0.34, 0.24);
+            this.chime(aOut, now + 0.11, 329.63, 0.36, 0.25);
+            this.chime(aOut, now + 0.22, 392.0, 0.38, 0.26);
+            this.chime(aOut, now + 0.33, 523.25, 0.58, 0.30);
+            break;
+          case 'defeat':
+            this.chime(aOut, now, 440.0, 0.32, 0.20);
+            this.chime(aOut, now + 0.14, 349.23, 0.34, 0.20);
+            this.chime(aOut, now + 0.28, 293.66, 0.50, 0.22);
+            break;
+          case 'draw':
+            this.chime(aOut, now, 293.66, 0.44, 0.20);
+            this.chime(aOut, now, 440.0, 0.44, 0.18);
+            break;
+          case 'illegal':
+            this.noise(fOut, now, 'lowpass', 320, 1.0, 0.04, 0.26);
+            this.tone(fOut, now, 148, 108, 0.09, 0.16, 'sawtooth', 0.004);
+            break;
+          case 'gamestart':
+            this.chime(aOut, now, 392.0, 0.22, 0.18);
+            this.chime(aOut, now + 0.085, 523.25, 0.32, 0.22);
+            break;
+          case 'lowtime':
+            this.tone(aOut, now, 980, 720, 0.042, 0.16, 'sine', 0.002);
+            this.noise(aOut, now, 'highpass', 2600, 1.5, 0.012, 0.09);
+            break;
+        }
+      }
+    }
+
+    const engine = new ChessSoundEngine();
+    let selectedFile = 4; // E file
+    let hapticsOn = true;
+
+    const logBox = document.getElementById('logBox');
+    function log(msg) {
+      const div = document.createElement('div');
+      div.innerHTML = msg;
+      logBox.prepend(div);
+    }
+
+    function trigger(event) {
+      engine.play(event, selectedFile);
+      const hap = CRITICAL_HAPTICS[event];
+      let hapText = 'haptic: OFF (non-critical)';
+      if (hap && hapticsOn) {
+        if (navigator.vibrate) navigator.vibrate(hap.pattern);
+        hapText = `<span class="hap">haptic: ${hap.label}</span>`;
+      } else if (hap && !hapticsOn) {
+        hapText = 'haptic: muted';
+      }
+      const pan = engine.panFor(selectedFile);
+      const panStr = (pan >= 0 ? '+' : '') + pan.toFixed(2);
+      log(`<span class="hi">${event}</span> · file ${'ABCDEFGH'[selectedFile]} (${panStr}) · ${hapText}`);
+    }
+
+    // Build file pan bar
+    const fileBar = document.getElementById('fileBar');
+    const panReadout = document.getElementById('panReadout');
+    'ABCDEFGH'.split('').forEach((ltr, idx) => {
+      const b = document.createElement('button');
+      b.textContent = ltr;
+      if (idx === selectedFile) b.classList.add('active');
+      b.onclick = () => {
+        selectedFile = idx;
+        [...fileBar.children].forEach((c, i) => c.classList.toggle('active', i === idx));
+        const p = engine.panFor(idx);
+        panReadout.textContent = `(${ltr} = ${(p >= 0 ? '+' : '') + p.toFixed(2)})`;
+      };
+      fileBar.appendChild(b);
+    });
+
+    // Build cues
+    const CUES = [
+      ['move-self', 'Move Self', 'no haptic'],
+      ['move-opponent', 'Move Opponent', 'no haptic'],
+      ['capture', 'Capture', '25ms impact', true],
+      ['castle', 'Castle', 'no haptic'],
+      ['premove', 'Premove', 'no haptic'],
+      ['check', 'Check', '30-40-30ms', true],
+      ['promote', 'Promote (C-E-G)', '20-30-40ms', true],
+      ['victory', 'Victory Fanfare', '40-50-80ms', true],
+      ['defeat', 'Defeat Fanfare', '40-50-80ms', true],
+      ['draw', 'Draw Dyad', 'no haptic'],
+      ['illegal', 'Illegal Buzz', 'no haptic'],
+      ['gamestart', 'Game Start', 'no haptic'],
+      ['lowtime', 'Low-Time Tick', 'no haptic'],
+    ];
+    const cueGrid = document.getElementById('cueGrid');
+    CUES.forEach(([ev, title, sub, critical]) => {
+      const b = document.createElement('button');
+      b.className = 'cue' + (critical ? ' critical' : '');
+      b.innerHTML = `<strong>${title}</strong><span>${sub}</span>`;
+      b.onclick = () => trigger(ev);
+      cueGrid.appendChild(b);
+    });
+
+    // Mixer controls
+    const foleySlider = document.getElementById('foleySlider');
+    const alertSlider = document.getElementById('alertSlider');
+    const muteBtn = document.getElementById('muteBtn');
+    const hapticBtn = document.getElementById('hapticBtn');
+
+    foleySlider.oninput = () => {
+      engine.foleyVolume = Number(foleySlider.value) / 100;
+      document.getElementById('foleyVal').textContent = foleySlider.value + '%';
+      engine.sync();
+    };
+    alertSlider.oninput = () => {
+      engine.alertVolume = Number(alertSlider.value) / 100;
+      document.getElementById('alertVal').textContent = alertSlider.value + '%';
+      engine.sync();
+    };
+    muteBtn.onclick = () => {
+      engine.muted = !engine.muted;
+      muteBtn.classList.toggle('on', !engine.muted);
+      muteBtn.textContent = engine.muted ? 'Audio: Muted' : 'Audio: On';
+      engine.sync();
+    };
+    hapticBtn.onclick = () => {
+      hapticsOn = !hapticsOn;
+      hapticBtn.classList.toggle('on', hapticsOn);
+      hapticBtn.textContent = hapticsOn ? 'Haptics: On' : 'Haptics: Off';
+    };
+
+    // Priority dispatcher
+    document.getElementById('dispatchBtn').onclick = () => {
+      const isSelf = document.getElementById('chkSelf').checked;
+      const isPremove = document.getElementById('chkPremove').checked;
+      const isCapture = document.getElementById('chkCapture').checked;
+      const isCastle = document.getElementById('chkCastle').checked;
+      const isPromote = document.getElementById('chkPromote').checked;
+      const isCheck = document.getElementById('chkCheck').checked;
+      const isMate = document.getElementById('chkMate').checked;
+      const isDraw = document.getElementById('chkDraw').checked;
+      const isDefeat = document.getElementById('chkDefeat').checked;
+
+      let chosen = isSelf ? 'move-self' : 'move-opponent';
+      if (isMate) chosen = isDefeat ? 'defeat' : 'victory';
+      else if (isDraw) chosen = 'draw';
+      else if (isCheck) chosen = 'check';
+      else if (isPromote) chosen = 'promote';
+      else if (isCastle) chosen = 'castle';
+      else if (isCapture) chosen = 'capture';
+      else if (isPremove) chosen = 'premove';
+
+      trigger(chosen);
+    };
+
+    // Sequence cadence demo
+    document.getElementById('sequenceBtn').onclick = () => {
+      const steps = [
+        [0, 'gamestart', 4],
+        [450, 'move-self', 4],
+        [820, 'move-opponent', 2],
+        [1200, 'castle', 6],
+        [1680, 'capture', 3],
+        [2100, 'promote', 0],
+        [2620, 'check', 5],
+        [3120, 'victory', 4],
+      ];
+      steps.forEach(([ms, ev, fileIdx]) => {
+        setTimeout(() => {
+          selectedFile = fileIdx;
+          [...fileBar.children].forEach((c, i) => c.classList.toggle('active', i === fileIdx));
+          const p = engine.panFor(fileIdx);
+          panReadout.textContent = `(${'ABCDEFGH'[fileIdx]} = ${(p >= 0 ? '+' : '') + p.toFixed(2)})`;
+          trigger(ev);
+        }, ms);
+      });
+    };
+  </script>
+</body>
+</html>

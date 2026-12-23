@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom subtle scrollbars for move lists and code explorer */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.48);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth board piece transition (compositor-only) */
+.piece-transition {
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), opacity 140ms ease;
+}
+
+/* Tactile landing squash-and-settle (110ms, compositor-only) */
+@keyframes piece-squash-settle {
+  0% {
+    transform: translateY(-2px) scaleY(1.03) scaleX(0.98);
+  }
+  38% {
+    transform: translateY(1.5px) scaleY(0.96) scaleX(1.035);
+  }
+  72% {
+    transform: translateY(0) scaleY(1.01) scaleX(0.995);
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+.piece-squash-settle {
+  transform-origin: center bottom;
+  animation: piece-squash-settle 110ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Captured piece micro-dissolve (90ms, compositor-only) */
+@keyframes piece-capture-dissolve {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.84);
+  }
+}
+
+.piece-capture-dissolve {
+  animation: piece-capture-dissolve 90ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Subtle pulsing legal hover ring */
+@keyframes target-ring-pulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.28;
+  }
+  50% {
+    transform: scale(1.02);
+    opacity: 0.42;
+  }
+  100% {
+    transform: scale(0.92);
+    opacity: 0.28;
+  }
+}
+
+.target-ring-pulse {
+  animation: target-ring-pulse 900ms ease-in-out infinite;
+}
+
+/* Low-time (<20s) clock warning pulse */
+@keyframes clock-lowtime-pulse {
+  0%, 100% {
+    background-color: #CA3431;
+  }
+  50% {
+    background-color: #FA412D;
+  }
+}
+
+.clock-lowtime-pulse {
+  animation: clock-lowtime-pulse 1000ms ease-in-out infinite;
+}
+
+/* Loading board shimmer skeleton */
+@keyframes board-skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.board-skeleton-shimmer {
+  animation: board-skeleton-shimmer 1400ms linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece-transition {
+    transition: none;
+  }
+  .piece-squash-settle,
+  .piece-capture-dissolve,
+  .target-ring-pulse,
+  .clock-lowtime-pulse,
+  .board-skeleton-shimmer {
+    animation: none;
+  }
+}
+
+/* Play In Person: Rotate top (Black) pieces 180° for across-the-table play */
+.inperson-rotate-top [data-piece-color='b'] {
+  transform: rotate(180deg);
+}
+

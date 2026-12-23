@@ -1,0 +1,6 @@
+{
+  "name": "Grandmaster Studio",
+  "description": "Offline-first Kotlin & Jetpack Compose Android chess architecture studio paired with a live playable chess board, adaptive AI bots, MultiPV analysis, FIDE clock, daily puzzle ladder, Gemini match commentary, and downloadable multi-module Android codebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

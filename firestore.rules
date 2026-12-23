@@ -1,0 +1,309 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === GLOBAL PRIMITIVE HELPERS ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function optString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function optInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    // === VALIDATION BLUEPRINTS (sync verbatim with firebase-blueprint.json) ===
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'playerId', 'displayName', 'countryCode',
+        'streak', 'profileViews', 'rapidRating', 'dailyRating',
+        'blitzRating', 'bulletRating', 'puzzleRating',
+        'joinedAtMs', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'playerId', 'displayName', 'photoUrl', 'flair',
+        'bio', 'firstName', 'lastName', 'countryCode', 'location',
+        'language', 'streak', 'profileViews', 'rapidRating',
+        'dailyRating', 'blitzRating', 'bulletRating', 'puzzleRating',
+        'joinedAtMs', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.playerId is string && data.playerId.size() >= 3 && data.playerId.size() <= 32
+      && data.playerId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32
+      && optString(data, 'photoUrl', 512)
+      && optString(data, 'flair', 24)
+      && optString(data, 'bio', 120)
+      && optString(data, 'firstName', 30)
+      && optString(data, 'lastName', 30)
+      && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4
+      && data.countryCode.matches('^[A-Z]{2,4}$')
+      && optString(data, 'location', 48)
+      && optString(data, 'language', 24)
+      && data.streak is int && data.streak >= 0 && data.streak <= 10000
+      && data.profileViews is int && data.profileViews >= 0 && data.profileViews <= 10000000
+      && data.rapidRating is int && data.rapidRating >= 100 && data.rapidRating <= 4000
+      && data.dailyRating is int && data.dailyRating >= 100 && data.dailyRating <= 4000
+      && data.blitzRating is int && data.blitzRating >= 100 && data.blitzRating <= 4000
+      && data.bulletRating is int && data.bulletRating >= 100 && data.bulletRating <= 4000
+      && data.puzzleRating is int && data.puzzleRating >= 100 && data.puzzleRating <= 4000
+      && data.joinedAtMs is int && data.joinedAtMs > 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'email', 'showOnlineStatus', 'showActivityFeed',
+        'allowFriendRequests', 'showGameHistory', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'email', 'showOnlineStatus', 'showActivityFeed',
+        'allowFriendRequests', 'showGameHistory', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.email is string && data.email.size() <= 254
+      && data.showOnlineStatus is bool
+      && data.showActivityFeed is bool
+      && data.allowFriendRequests is bool
+      && data.showGameHistory is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGame(data, userId, gameId) {
+      return data.keys().hasAll([
+        'ownerId', 'gameId', 'opponentName', 'opponentElo',
+        'flag', 'category', 'result', 'dateLabel',
+        'playerColor', 'timestampMs', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'gameId', 'opponentName', 'opponentElo',
+        'flag', 'category', 'result', 'dateLabel',
+        'playerColor', 'resultReason', 'pgn', 'timestampMs',
+        'ratingDelta', 'createdAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.gameId is string && data.gameId == gameId && data.gameId.size() <= 128
+      && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 48
+      && data.opponentElo is int && data.opponentElo >= 100 && data.opponentElo <= 4000
+      && data.flag is string && data.flag.size() <= 8
+      && data.category in ['Bullet', 'Blitz', 'Rapid', 'Classical', 'Daily']
+      && data.result in ['win', 'loss', 'draw']
+      && data.dateLabel is string && data.dateLabel.size() <= 32
+      && data.playerColor in ['white', 'black']
+      && optString(data, 'resultReason', 48)
+      && optString(data, 'pgn', 16000)
+      && data.timestampMs is int && data.timestampMs > 0
+      && optInt(data, 'ratingDelta', -500, 500)
+      && data.createdAt is timestamp;
+    }
+
+    function isValidRatingEvent(data, userId, eventId) {
+      return data.keys().hasAll([
+        'ownerId', 'eventId', 'mode', 'color',
+        'timestampMs', 'ratingAfter', 'delta', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'eventId', 'mode', 'color',
+        'timestampMs', 'ratingAfter', 'delta', 'opponent', 'result', 'createdAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.eventId is string && data.eventId == eventId && data.eventId.size() <= 128
+      && data.eventId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.mode in ['rapid', 'daily', 'blitz', 'bullet', 'puzzles']
+      && data.color in ['white', 'black', 'none']
+      && data.timestampMs is int && data.timestampMs > 0
+      && data.ratingAfter is int && data.ratingAfter >= 100 && data.ratingAfter <= 4000
+      && data.delta is int && data.delta >= -500 && data.delta <= 500
+      && optString(data, 'opponent', 48)
+      && (!('result' in data) || data.result in ['win', 'loss', 'draw'])
+      && data.createdAt is timestamp;
+    }
+
+    function isValidActivityPost(data, userId, postId) {
+      return data.keys().hasAll([
+        'ownerId', 'postId', 'title', 'timestampMs', 'likedByMe', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'postId', 'title', 'timestampMs', 'likedByMe', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.postId is string && data.postId == postId && data.postId.size() <= 128
+      && data.postId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 500
+      && data.timestampMs is int && data.timestampMs > 0
+      && data.likedByMe is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // === /users/{userId} (strictly owner-scoped, no blanket list) ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().playerId == existing().playerId
+        && incoming().joinedAtMs == existing().joinedAtMs
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoUrl', 'flair', 'bio', 'firstName',
+            'lastName', 'countryCode', 'location', 'language',
+            'profileViews', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'streak', 'rapidRating', 'dailyRating', 'blitzRating',
+            'bulletRating', 'puzzleRating', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoUrl', 'flair', 'bio', 'firstName',
+            'lastName', 'countryCode', 'location', 'language',
+            'streak', 'profileViews', 'rapidRating', 'dailyRating',
+            'blitzRating', 'bulletRating', 'puzzleRating', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+
+      // === /users/{userId}/private/{docId} (strictly isolated PII) ===
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedOwner(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedOwner(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email', 'showOnlineStatus', 'showActivityFeed',
+            'allowFriendRequests', 'showGameHistory', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isVerifiedOwner(userId);
+      }
+
+      // === /users/{userId}/games/{gameId} (owner-scoped game history) ===
+      match /games/{gameId} {
+        allow get: if isValidId(userId) && isValidId(gameId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(gameId)
+          && isVerifiedOwner(userId)
+          && isValidSavedGame(incoming(), userId, gameId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(gameId) && isVerifiedOwner(userId);
+      }
+
+      // === /users/{userId}/ratingEvents/{eventId} (immutable stats events) ===
+      match /ratingEvents/{eventId} {
+        allow get: if isValidId(userId) && isValidId(eventId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(eventId)
+          && isVerifiedOwner(userId)
+          && isValidRatingEvent(incoming(), userId, eventId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId) && isValidId(eventId) && isVerifiedOwner(userId);
+      }
+
+      // === /users/{userId}/posts/{postId} (owner-scoped activity feed posts) ===
+      match /posts/{postId} {
+        allow get: if isValidId(userId) && isValidId(postId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId) && isValidId(postId)
+          && isVerifiedOwner(userId)
+          && isValidActivityPost(incoming(), userId, postId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) && isValidId(postId)
+          && isVerifiedOwner(userId)
+          && isValidActivityPost(incoming(), userId, postId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().postId == existing().postId
+          && incoming().timestampMs == existing().timestampMs
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'likedByMe', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(postId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

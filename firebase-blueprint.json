@@ -1,0 +1,384 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-scoped chess profile, ratings, streak, preferences, and privacy settings (no PII such as email).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "description": "Public shareable chess ID (e.g., GM-1A2B3C4D).",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player username shown on profile and matches.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "HTTPS avatar photo URL (never base64 data URLs).",
+          "maxLength": 512
+        },
+        "flair": {
+          "type": "string",
+          "description": "Selected flair identifier.",
+          "maxLength": 24
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short player biography.",
+          "maxLength": 120
+        },
+        "firstName": {
+          "type": "string",
+          "description": "Optional first name.",
+          "maxLength": 30
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Optional last name.",
+          "maxLength": 30
+        },
+        "countryCode": {
+          "type": "string",
+          "description": "Two-letter ISO country code.",
+          "minLength": 2,
+          "maxLength": 4,
+          "pattern": "^[A-Z]{2,4}$"
+        },
+        "location": {
+          "type": "string",
+          "description": "Optional city or region label.",
+          "maxLength": 48
+        },
+        "language": {
+          "type": "string",
+          "description": "Preferred UI language.",
+          "maxLength": 24
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current daily streak count."
+        },
+        "profileViews": {
+          "type": "integer",
+          "description": "Cumulative profile view counter."
+        },
+        "rapidRating": {
+          "type": "integer",
+          "description": "Rapid rating."
+        },
+        "dailyRating": {
+          "type": "integer",
+          "description": "Daily rating."
+        },
+        "blitzRating": {
+          "type": "integer",
+          "description": "Blitz rating."
+        },
+        "bulletRating": {
+          "type": "integer",
+          "description": "Bullet rating."
+        },
+        "puzzleRating": {
+          "type": "integer",
+          "description": "Puzzle ladder rating."
+        },
+        "joinedAtMs": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the player first started."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of document creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last document update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "playerId",
+        "displayName",
+        "countryCode",
+        "streak",
+        "profileViews",
+        "rapidRating",
+        "dailyRating",
+        "blitzRating",
+        "bulletRating",
+        "puzzleRating",
+        "joinedAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly owner-only PII document containing email address.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "showOnlineStatus": {
+          "type": "boolean"
+        },
+        "showActivityFeed": {
+          "type": "boolean"
+        },
+        "allowFriendRequests": {
+          "type": "boolean"
+        },
+        "showGameHistory": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "showOnlineStatus",
+        "showActivityFeed",
+        "allowFriendRequests",
+        "showGameHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedGame": {
+      "title": "SavedGame",
+      "description": "Completed chess game saved in the owner's game history subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "opponentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "opponentElo": {
+          "type": "integer"
+        },
+        "flag": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Bullet", "Blitz", "Rapid", "Classical", "Daily"]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"]
+        },
+        "dateLabel": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "playerColor": {
+          "type": "string",
+          "enum": ["white", "black"]
+        },
+        "resultReason": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "pgn": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "timestampMs": {
+          "type": "integer"
+        },
+        "ratingDelta": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "gameId",
+        "opponentName",
+        "opponentElo",
+        "flag",
+        "category",
+        "result",
+        "dateLabel",
+        "playerColor",
+        "timestampMs",
+        "createdAt"
+      ]
+    },
+    "RatingEvent": {
+      "title": "RatingEvent",
+      "description": "Immutable timestamped rating change event for accurate per-player stats charts.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["rapid", "daily", "blitz", "bullet", "puzzles"]
+        },
+        "color": {
+          "type": "string",
+          "enum": ["white", "black", "none"]
+        },
+        "timestampMs": {
+          "type": "integer"
+        },
+        "ratingAfter": {
+          "type": "integer"
+        },
+        "delta": {
+          "type": "integer"
+        },
+        "opponent": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "eventId",
+        "mode",
+        "color",
+        "timestampMs",
+        "ratingAfter",
+        "delta",
+        "createdAt"
+      ]
+    },
+    "ActivityPost": {
+      "title": "ActivityPost",
+      "description": "User-authored text post on their profile activity feed.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "timestampMs": {
+          "type": "integer"
+        },
+        "likedByMe": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "postId",
+        "title",
+        "timestampMs",
+        "likedByMe",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-scoped chess profile, ratings, streak, and display preferences."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only PII (email) and privacy toggles."
+    },
+    "/users/{userId}/games/{gameId}": {
+      "schema": { "$ref": "#/entities/SavedGame" },
+      "description": "Owner-scoped saved game history subcollection."
+    },
+    "/users/{userId}/ratingEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/RatingEvent" },
+      "description": "Owner-scoped timestamped rating history events."
+    },
+    "/users/{userId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/ActivityPost" },
+      "description": "Owner-scoped user activity feed posts."
+    }
+  }
+}
